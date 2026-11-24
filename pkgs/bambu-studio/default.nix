@@ -7,10 +7,10 @@
 }:
 let
   pname = "bambu-studio";
-  version = "02.08.02.61";
+  version = "02.09.02.62";
   src = fetchurl {
-    url = "https://github.com/bambulab/BambuStudio/releases/download/v${version}/BambuStudio_ubuntu24.04-v${version}-20260820225108.AppImage";
-    hash = "sha256-1QGxA/rFQkUT7A6Na8FF+zBxneLH2U1zINcjdAyBp/0=";
+    url = "https://github.com/bambulab/BambuStudio/releases/download/v${version}/BambuStudio_ubu24-v${version}-20261124164959.AppImage";
+    hash = "sha256-AanSUXnfZJXss9QCYoIysxoQz/H4mR8FKYg4Ot9oDuo=";
   };
   appimageContents = appimageTools.extractType2 { inherit pname version src; };
 in
