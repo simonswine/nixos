@@ -41,3 +41,57 @@ jobs:
           persist-credentials: false
       - run: nix build --print-build-logs '.#packages.aarch64-linux.asahi-kernel'
       - run: nix build '.#nixosConfigurations.install-image-orangepi5plus.config.system.build.toplevel'
+  package-matrix:
+    name: Discover packages to build
+    runs-on: ubuntu-26.04
+    outputs:
+      packages: ${{ steps.discover.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Select package outputs
+        id: discover
+        run: |
+          set -euo pipefail
+          packages=$(nix eval --no-write-lock-file --json --apply builtins.attrNames .#packages.x86_64-linux \
+            | jq -ce 'map(select(test("^kubernetes-[0-9]+-[0-9]+$")))
+              | if length == 0 then error("No versioned Kubernetes packages found") else . end
+              | . + ["kandev", "kandev-frontend", "pi-coding-agent", "sonora"]')
+          printf 'packages=%s\n' "$packages" >> "$GITHUB_OUTPUT"
+  build-package:
+    name: Build ${{ matrix.package }} (AMD64)
+    needs: package-matrix
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.package-matrix.outputs.packages) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: packer-kubernetes-hcloud
+          authToken: ${{ github.event_name == 'push' && secrets.CACHIX_AUTH_TOKEN || '' }}
+      - name: Build package
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: nix build --no-link --no-write-lock-file --print-build-logs ".#packages.x86_64-linux.$PACKAGE"
+  build-packages:
+    needs: [package-matrix, build-package]
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Require successful package builds
+        env:
+          DISCOVERY_RESULT: ${{ needs.package-matrix.result }}
+          BUILD_RESULT: ${{ needs.build-package.result }}
+        run: test "$DISCOVERY_RESULT" = success && test "$BUILD_RESULT" = success
