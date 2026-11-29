@@ -6,14 +6,14 @@
 
 buildNpmPackage rec {
   pname = "js-yaml";
-  version = "4.1.0";
+  version = "5.5.0";
 
   src = fetchurl {
-    url = "https://registry.npmjs.org/js-yaml/-/js-yaml-4.1.0.tgz";
-    hash = "sha256-Da4zJVnPIrIcJupw5zKv2DA/+ZQS+cPZ0gn6qIgs8so=";
+    url = "https://registry.npmjs.org/${pname}/-/${pname}-${version}.tgz";
+    hash = "sha256-I8suEhrWms0V/HhrepJlqB7uqp9oTuc+cX1uzb2LDJA=";
   };
 
-  npmDepsHash = "sha256-58wdnI6K6ji2beVAp33lB35K3e4s+Vzr2MfzGXLn24U=";
+  npmDepsHash = "sha256-Em0ezrcdZOzrXyO4lbmYw2qeIZavxjwCjRiuyAQxCa8=";
 
   postPatch = ''
     cp ${./package-lock.json} package-lock.json

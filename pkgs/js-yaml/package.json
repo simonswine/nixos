@@ -1,12 +1,28 @@
 {
   "name": "js-yaml",
-  "version": "4.1.0",
+  "version": "5.5.0",
   "description": "YAML 1.2 parser and serializer",
   "license": "MIT",
   "dependencies": {
-    "argparse": "^2.0.1"
+    "argparse": "^3.0.3"
+  },
+  "main": "./dist/js-yaml.cjs.js",
+  "module": "./dist/js-yaml.mjs",
+  "exports": {
+    ".": {
+      "types": "./dist/js-yaml.d.ts",
+      "import": "./dist/js-yaml.mjs",
+      "require": "./dist/js-yaml.cjs.js"
+    },
+    "./browser": {
+      "types": "./dist/js-yaml.d.ts",
+      "import": "./dist/browser/js-yaml.esm.min.mjs",
+      "require": "./dist/browser/js-yaml.umd.min.js",
+      "default": "./dist/browser/js-yaml.umd.min.js"
+    },
+    "./package.json": "./package.json"
   },
   "bin": {
-    "js-yaml": "bin/js-yaml.js"
+    "js-yaml": "bin/js-yaml.mjs"
   }
 }
