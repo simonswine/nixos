@@ -8,6 +8,6 @@
     "enabled": true
   },
   "lockFileMaintenance": {
-    "enabled": true
+    "enabled": false
   }
 }

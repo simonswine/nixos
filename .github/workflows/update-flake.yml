@@ -1,0 +1,48 @@
+name: Update flake inputs
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: weekly-flake-update
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+        with:
+          github_access_token: ${{ github.token }}
+      - name: Refresh selected inputs
+        run: nix flake update nixpkgs nixpkgs-unstable nixos-apple-silicon
+      - name: Open or refresh the update PR
+        env:
+          GH_TOKEN: ${{ secrets.FLAKE_UPDATE_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch=automation/weekly-flake-update
+          title='chore(nix): update weekly flake inputs'
+          if git diff --quiet -- flake.lock; then
+            echo 'No lockfile changes.'
+            exit 0
+          fi
+
+          gh auth setup-git
+          pr=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
+          ref="refs/heads/$branch"
+          remote=$(git ls-remote origin "$ref")
+          expected=${remote%%$'\t'*}
+          git add -- flake.lock
+          git -c user.name='flake-updater' -c user.email='flake-updater@users.noreply.github.com' commit -m "$title"
+          git push --force-with-lease="$ref:$expected" origin "HEAD:$ref"
+
+          if [[ -z "$pr" ]]; then
+            pr=$(gh pr create --base main --head "$branch" --title "$title" \
+              --body 'Weekly lockfile refresh of `nixpkgs`, `nixpkgs-unstable`, and `nixos-apple-silicon`. The Asahi kernel build does not replace a hardware boot test.')
+          fi
+          gh pr merge "$pr" --auto --squash
