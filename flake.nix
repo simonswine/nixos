@@ -217,6 +217,12 @@
           overlays = pkgsOverlays;
           config = pkgsConfig;
         };
+        kubernetesPackages = {
+          inherit (pkgs) kubernetes-1-35 kubernetes-1-36 kubernetes-1-37;
+        };
+        maintainedPackages = kubernetesPackages // {
+          inherit (pkgs) kandev kandev-frontend pi-coding-agent sonora;
+        };
       in
       {
 
@@ -239,11 +245,10 @@
           )) (name: pkgs.${name})
           // {
             containerd = pkgs.containerd;
-            kubernetes-1-35 = pkgs.kubernetes-1-35;
-            kubernetes-1-36 = pkgs.kubernetes-1-36;
-            kubernetes-1-37 = pkgs.kubernetes-1-37;
           }
+          // kubernetesPackages
           // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            ci-packages = pkgs.linkFarm "ci-packages" maintainedPackages;
             # meta.platforms is unrestricted, but the closure pulls in the
             # Linux-only dmidecode, so the filter above cannot catch it.
             cloud-init = pkgs.cloud-init;
