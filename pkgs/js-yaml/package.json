@@ -4,7 +4,7 @@
   "description": "YAML 1.2 parser and serializer",
   "license": "MIT",
   "dependencies": {
-    "argparse": "^2.0.1"
+    "argparse": "^3.0.0"
   },
   "bin": {
     "js-yaml": "bin/js-yaml.js"
