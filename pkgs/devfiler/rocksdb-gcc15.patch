@@ -1,0 +1,15 @@
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -70,9 +70,9 @@
+ idna = "1.0.3"
+ 
+ [dependencies.rocksdb]
+-version = "0.22.0"
++version = "0.24.0"
+ default-features = false
+-features = ["zstd", "jemalloc"]
++features = ["zstd"]
+ 
+ [dependencies.eframe]
+ version = "0.33.3"

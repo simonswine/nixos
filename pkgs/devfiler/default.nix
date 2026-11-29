@@ -28,9 +28,10 @@ rustPlatform.buildRustPackage {
   # 8.10 -> 10.4) to get GCC 15 compatibility. Also drop the rocksdb jemalloc
   # feature to avoid a tikv-jemalloc-sys version conflict with devfiler's own
   # global allocator dependency.
+  patches = [ ./rocksdb-gcc15.patch ];
+
   postPatch = ''
     cp ${./Cargo.lock} Cargo.lock
-    cp ${./Cargo.toml} Cargo.toml
   '';
 
   nativeBuildInputs = [
