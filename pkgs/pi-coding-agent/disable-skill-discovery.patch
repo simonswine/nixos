@@ -1,0 +1,109 @@
+diff --git a/packages/coding-agent/docs/settings.md b/packages/coding-agent/docs/settings.md
+index 29b8d69..45514cd 100644
+--- a/packages/coding-agent/docs/settings.md
++++ b/packages/coding-agent/docs/settings.md
+@@ -157,6 +157,7 @@ Resource paths in user settings resolve from the agent directory. Paths in proje
+ | `skills` | `string[]` | `[]` | Skill files or directories. |
+ | `prompts` | `string[]` | `[]` | Prompt-template files or directories. |
+ | `themes` | `string[]` | `[]` | Theme files or directories. |
++| `disableSkillDiscovery` | boolean | `false` | Disable automatic skill discovery, like `--no-skills`. Explicit `--skill` paths still load. |
+ | `enableSkillCommands` | boolean | `true` | Register skills as `/skill:name` commands. |
+ 
+ Resource arrays support glob exclusions with `!pattern`, exact inclusion with `+path`, and exact exclusion with `-path`. Pi loads resources listed in both user-level and project settings.
+diff --git a/packages/coding-agent/schemas/settings.schema.json b/packages/coding-agent/schemas/settings.schema.json
+index cc28afe..45f8b2b 100644
+--- a/packages/coding-agent/schemas/settings.schema.json
++++ b/packages/coding-agent/schemas/settings.schema.json
+@@ -397,6 +397,11 @@
+       },
+       "description": "Local theme file paths or directories."
+     },
++    "disableSkillDiscovery": {
++      "type": "boolean",
++      "description": "Disable automatic skill discovery, like --no-skills.",
++      "default": false
++    },
+     "enableSkillCommands": {
+       "type": "boolean",
+       "description": "Register skills as /skill:name commands.",
+diff --git a/packages/coding-agent/src/core/resource-loader.ts b/packages/coding-agent/src/core/resource-loader.ts
+index 632ceee..b19f3ac 100644
+--- a/packages/coding-agent/src/core/resource-loader.ts
++++ b/packages/coding-agent/src/core/resource-loader.ts
+@@ -636,7 +636,7 @@ export class DefaultResourceLoader implements ResourceLoader {
+ 		this.extensionsResult = this.extensionsOverride ? this.extensionsOverride(extensionsResult) : extensionsResult;
+ 		this.applyExtensionSourceInfo(this.extensionsResult.extensions, metadataByPath);
+ 
+-		const skillPaths = this.noSkills
++		const skillPaths = (this.noSkills || this.settingsManager.getDisableSkillDiscovery())
+ 			? this.mergePaths(cliEnabledSkills, this.additionalSkillPaths)
+ 			: this.mergePaths([...cliEnabledSkills, ...enabledSkills], this.additionalSkillPaths);
+ 
+@@ -887,7 +887,7 @@ export class DefaultResourceLoader implements ResourceLoader {
+ 
+ 	private updateSkillsFromPaths(skillPaths: string[], metadataByPath?: Map<string, PathMetadata>): void {
+ 		let skillsResult: { skills: Skill[]; diagnostics: ResourceDiagnostic[] };
+-		if (this.noSkills && skillPaths.length === 0) {
++		if ((this.noSkills || this.settingsManager.getDisableSkillDiscovery()) && skillPaths.length === 0) {
+ 			skillsResult = { skills: [], diagnostics: [] };
+ 		} else {
+ 			skillsResult = loadSkills({
+diff --git a/packages/coding-agent/src/core/settings-manager.ts b/packages/coding-agent/src/core/settings-manager.ts
+index 99bbead..837bbd8 100644
+--- a/packages/coding-agent/src/core/settings-manager.ts
++++ b/packages/coding-agent/src/core/settings-manager.ts
+@@ -1181,6 +1181,10 @@ export class SettingsManager {
+ 		});
+ 	}
+ 
++	getDisableSkillDiscovery(): boolean {
++		return this.settings.disableSkillDiscovery ?? false;
++	}
++
+ 	getEnableSkillCommands(): boolean {
+ 		return this.settings.enableSkillCommands ?? SETTINGS_DEFAULTS.enableSkillCommands;
+ 	}
+diff --git a/packages/coding-agent/src/core/settings-schema.ts b/packages/coding-agent/src/core/settings-schema.ts
+index 1ef7973..8cdfe40 100644
+--- a/packages/coding-agent/src/core/settings-schema.ts
++++ b/packages/coding-agent/src/core/settings-schema.ts
+@@ -329,6 +329,9 @@ export const SettingsSchema = Type.Object(
+ 			Type.Array(Type.String(), { description: "Local prompt template file paths or directories." }),
+ 		),
+ 		themes: Type.Optional(Type.Array(Type.String(), { description: "Local theme file paths or directories." })),
++		disableSkillDiscovery: Type.Optional(
++			Type.Boolean({ description: "Disable automatic skill discovery, like --no-skills.", default: false }),
++		),
+ 		enableSkillCommands: Type.Optional(
+ 			Type.Boolean({
+ 				description: "Register skills as /skill:name commands.",
+diff --git a/packages/coding-agent/test/resource-loader.test.ts b/packages/coding-agent/test/resource-loader.test.ts
+index e68b4cf..8dcdc13 100644
+--- a/packages/coding-agent/test/resource-loader.test.ts
++++ b/packages/coding-agent/test/resource-loader.test.ts
+@@ -926,6 +926,25 @@ Extension prompt content`,
+ 		});
+ 	});
+ 
++	describe("disableSkillDiscovery setting", () => {
++		it("applies on reload and preserves explicitly provided skill paths", async () => {
++			const skillsDir = join(agentDir, "skills");
++			const customDir = join(tempDir, "custom-skills");
++			mkdirSync(skillsDir, { recursive: true });
++			mkdirSync(customDir, { recursive: true });
++			writeFileSync(join(skillsDir, "auto.md"), "---\nname: auto\ndescription: Auto skill\n---\nContent");
++			writeFileSync(join(customDir, "custom.md"), "---\nname: custom\ndescription: Custom skill\n---\nContent");
++			const settingsPath = join(agentDir, "settings.json");
++			writeFileSync(settingsPath, JSON.stringify({ disableSkillDiscovery: true }));
++			const loader = new DefaultResourceLoader({ cwd, agentDir, additionalSkillPaths: [customDir] });
++			await loader.reload();
++			expect(loader.getSkills().skills.map((s) => s.name)).toEqual(["custom"]);
++			writeFileSync(settingsPath, JSON.stringify({ disableSkillDiscovery: false }));
++			await loader.reload();
++			expect(loader.getSkills().skills.map((s) => s.name).sort()).toEqual(["auto", "custom"]);
++		});
++	});
++
+ 	describe("noSkills option", () => {
+ 		it("should skip skill discovery when noSkills is true", async () => {
+ 			const skillsDir = join(agentDir, "skills");
