@@ -1,6 +1,7 @@
 {
   inputs = {
     systems.url = "github:nix-systems/default";
+    gufo.url = "github:gufo-org/gufo/v0.39.0";
     flake-utils = {
       url = "github:numtide/flake-utils";
       inputs.systems.follows = "systems";
@@ -247,6 +248,10 @@
             containerd = pkgs.containerd;
           }
           // kubernetesPackages
+          // lib.optionalAttrs (system == "x86_64-linux") {
+            gufo = inputs.gufo.packages.${system}.release;
+            rocprofiler-sdk = (import inputs.gufo.inputs.nixpkgs-rocm10 { inherit system; }).rocmPackages_10.gfx1151.rocprofiler-sdk;
+          }
           // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             ci-packages = pkgs.linkFarm "ci-packages" maintainedPackages;
             # meta.platforms is unrestricted, but the closure pulls in the
