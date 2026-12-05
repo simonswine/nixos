@@ -8,6 +8,7 @@
   mold,
   makeWrapper,
   alsa-lib,
+  aws-lc,
   dbus,
   fontconfig,
   freetype,
@@ -49,6 +50,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ];
   buildInputs = [
     alsa-lib
+    # cargoSetupHook requires aws-lc-sys to use the system library.
+    aws-lc
     dbus
     fontconfig
     freetype
