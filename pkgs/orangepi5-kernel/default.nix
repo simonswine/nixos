@@ -22,6 +22,14 @@
   # dm_mod dm_crypt cryptd input_leds
   # $ docker run -t -i -v $(pwd):/app --workdir /app debian
   # $ apt-get update && apt-get -y install build-essential bc kmod cpio flex libncurses5-dev libelf-dev libssl-dev dwarves bison git vim
+  # Backport upstream 10a47fb67340: newer arm64 system headers use __u128
+  # when compiling resolve_btfids against the kernel's private tools headers.
+  kernelPatches = [
+    {
+      name = "tools-linux-types-int128";
+      patch = ./tools-linux-types-int128.patch;
+    }
+  ];
   configfile = ./config;
   allowImportFromDerivation = true;
 }).overrideAttrs

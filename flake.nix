@@ -10,7 +10,7 @@
       inputs.nixos-stable.follows = "nixpkgs";
     };
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05-small";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11-small";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     nixos-apple-silicon = {
       url = "github:nix-community/nixos-apple-silicon";
@@ -26,7 +26,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixvim = {
-      url = "github:nix-community/nixvim/nixos-26.05";
+      url = "github:nix-community/nixvim/nixos-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.systems.follows = "systems";
     };

@@ -1,7 +1,7 @@
 {
   lib,
   stdenv,
-  pnpm_10_latest,
+  pnpm_10,
   fetchPnpmDeps,
   pnpmConfigHook,
   nodejs,
@@ -15,16 +15,15 @@ stdenv.mkDerivation {
 
   sourceRoot = "${src.name}/apps";
 
-  # Use the patched pnpm 10 variant: pnpm_10 is frozen at insecure 10.34.0.
   # The nixpkgs hooks disable manage-package-manager-versions so upstream's
   # insecure pnpm 9 pin is not honoured.
   nativeBuildInputs = [
     nodejs
-    pnpm_10_latest
-    (pnpmConfigHook.override { pnpm = pnpm_10_latest; })
+    pnpm_10
+    (pnpmConfigHook.override { pnpm = pnpm_10; })
   ];
 
-  pnpmDeps = (fetchPnpmDeps.override { pnpm = pnpm_10_latest; }) {
+  pnpmDeps = (fetchPnpmDeps.override { pnpm = pnpm_10; }) {
     pname = "kandev-frontend";
     inherit version src;
     sourceRoot = "${src.name}/apps";
