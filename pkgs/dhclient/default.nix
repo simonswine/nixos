@@ -60,6 +60,9 @@ stdenv.mkDerivation rec {
 
   NIX_CFLAGS_COMPILE = builtins.toString [
     "-std=gnu17"
+    # Newer libc headers preserve const in strchr; upstream builds with -Werror.
+    "-Wno-error=discarded-qualifiers"
+    "-Wno-error=unused-but-set-variable"
     "-Wno-error=pointer-compare"
     "-Wno-error=format-truncation"
     "-Wno-error=stringop-truncation"
