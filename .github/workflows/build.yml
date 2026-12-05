@@ -36,7 +36,7 @@ jobs:
       - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
         with:
           name: swine-gufo
-          authToken: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'gufo-rocm-10') && secrets.SWINE_GUFO_CACHIX_AUTH_TOKEN || '' }}
+          authToken: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.SWINE_GUFO_CACHIX_AUTH_TOKEN || '' }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
