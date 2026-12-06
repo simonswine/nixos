@@ -26,6 +26,22 @@ jobs:
           persist-credentials: false
       - run: nix build '.#nixosConfigurations.hcloud-kubernetes.config.system.build.toplevel'
       - run: nix build --no-link --no-write-lock-file --print-build-logs '.#ci-packages'
+  build-gufo:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 360
+    steps:
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: swine-gufo
+          authToken: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.SWINE_GUFO_CACHIX_AUTH_TOKEN || '' }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Do not accept Gufo's flake cache configuration: build missing paths locally.
+      - run: nix build --no-link --no-write-lock-file --print-build-logs '.#gufo' '.#rocprofiler-sdk'
   build-arm64:
     runs-on: ubuntu-26.04-arm
     steps:
