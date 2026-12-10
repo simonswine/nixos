@@ -21,7 +21,7 @@ in
         gcc
       ]
       ++ (
-        if pkgs.stdenv.isLinux then
+        if pkgs.stdenv.hostPlatform.isLinux then
           [
             gdb
             elfutils

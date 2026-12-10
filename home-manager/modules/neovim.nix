@@ -617,7 +617,7 @@ in
       };
     };
 
-    systemd.user.tmpfiles.rules = lib.mkIf pkgs.stdenv.isLinux [
+    systemd.user.tmpfiles.rules = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [
       "d %h/.vim/backup 0700 - - -"
       "d %h/.vim/swap 0700 - - -"
       "d %h/.vim/undo 0700 - - -"
