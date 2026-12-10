@@ -5,6 +5,7 @@
   pkg-config,
   openssl,
   zlib,
+  zstd,
   cmake,
   protobuf,
   llvmPackages,
@@ -44,7 +45,14 @@ rustPlatform.buildRustPackage {
   buildInputs = [
     openssl
     zlib
+    zstd
   ];
+
+  # Build the bundled, prefixed jemalloc instead of using the Rust hook's
+  # sentinel system-library path.
+  preBuild = ''
+    unset JEMALLOC_OVERRIDE
+  '';
 
   env = {
     OPENSSL_NO_VENDOR = true;
