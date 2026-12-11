@@ -1,0 +1,277 @@
+From 7d21df9bd4dd03ac639c8ef3b95797c452d5b1cd Mon Sep 17 00:00:00 2001
+From: Christian Simon <simon@swine.de>
+Date: Fri, 11 Dec 2026 11:12:16 +0000
+Subject: [PATCH] fix(export): match upstream Tanka list detection
+
+---
+ crates/rtk-environment/src/export/mod.rs     |   3 +
+ crates/rtk-environment/src/export/process.rs | 218 +++++++++++++++++--
+ 2 files changed, 207 insertions(+), 14 deletions(-)
+
+diff --git a/crates/rtk-environment/src/export/mod.rs b/crates/rtk-environment/src/export/mod.rs
+index 3153e7ff..cc375068 100644
+--- a/crates/rtk-environment/src/export/mod.rs
++++ b/crates/rtk-environment/src/export/mod.rs
+@@ -520,6 +520,9 @@ pub enum Error {
+ 	#[error("found invalid Kubernetes object (at {path}): {reason}")]
+ 	InvalidManifest { path: String, reason: String },
+ 
++	#[error("unwrapped list item is not an object, but '{got}'")]
++	InvalidListItem { got: &'static str },
++
+ 	#[error("invalid target pattern {target:?}")]
+ 	InvalidTarget {
+ 		target: String,
+diff --git a/crates/rtk-environment/src/export/process.rs b/crates/rtk-environment/src/export/process.rs
+index 8a864ade..ad632e7c 100644
+--- a/crates/rtk-environment/src/export/process.rs
++++ b/crates/rtk-environment/src/export/process.rs
+@@ -313,7 +313,8 @@ impl From<Error> for Interrupted {
+ /// the whole export in that case, and so does this: a manifest whose `kind` was
+ /// misspelled would otherwise leave the export without a word.
+ ///
+-/// `List` objects are expanded into their items. An `Environment` is an object
++/// Objects with an `items` array are expanded, matching Tanka's `IsList`.
++/// An `Environment` is an object
+ /// like any other here: tk exports a nested one rather than unwrapping it.
+ ///
+ /// `path` is the JSON path walked so far, used for error messages.
+@@ -378,17 +379,7 @@ impl Walk<'_> {
+ 
+ 		let defect = match Self::manifest_defect(&object) {
+ 			None => {
+-				if object.get("kind").and_then(serde_json::Value::as_str) == Some("List") {
+-					if let Some(serde_json::Value::Array(items)) = object.remove("items") {
+-						for (index, item) in items.into_iter().enumerate() {
+-							self.walk(item, &format!("{path}.items[{index}]"))?;
+-						}
+-					}
+-				} else {
+-					let manifest = serde_json::Value::Object(object);
+-					Self::validate_manifest(&manifest, path)?;
+-					self.manifests.push(manifest);
+-				}
++				self.extract_manifest(object, path)?;
+ 				return Ok(());
+ 			}
+ 			Some(defect) => defect,
+@@ -471,11 +462,105 @@ impl Walk<'_> {
+ 		}
+ 	}
+ 
+-	fn validate_manifest(manifest: &serde_json::Value, path: &str) -> Result<(), Error> {
++	/// Extract a discovered manifest or unwrap a `List`, matching Tanka's `extract`.
++	///
++	/// Unlike `walk_object`, items inside a `List`'s `items` array are unwrapped
++	/// directly as manifests (with at most one nested `List` unwrap, matching
++	/// `manifest.List.Unwrap` + `extract`) rather than recursively walked as
++	/// arbitrary containers.
++	fn extract_manifest(
++		&mut self,
++		object: serde_json::Map<String, serde_json::Value>,
++		path: &str,
++	) -> Result<(), Error> {
++		if Self::is_list(&object) {
++			for (index, item) in Self::take_items(object).into_iter().enumerate() {
++				let item_path = format!("{path}.items[{index}]");
++				let item = Self::into_list_item_object(item)?;
++				if Self::is_list(&item) && Self::has_string_api_version_and_kind(&item) {
++					for (nested_index, nested) in Self::take_items(item).into_iter().enumerate() {
++						let nested_path = format!("{item_path}.items[{nested_index}]");
++						let nested = Self::into_list_item_object(nested)?;
++						self.push_validated_manifest(nested, &nested_path, true)?;
++					}
++				} else {
++					self.push_validated_manifest(item, &item_path, true)?;
++				}
++			}
++		} else {
++			self.push_validated_manifest(object, path, false)?;
++		}
++		Ok(())
++	}
++
++	fn is_list(object: &serde_json::Map<String, serde_json::Value>) -> bool {
++		object.get("items").is_some_and(serde_json::Value::is_array)
++	}
++
++	fn has_string_api_version_and_kind(
++		object: &serde_json::Map<String, serde_json::Value>,
++	) -> bool {
++		object
++			.get("apiVersion")
++			.is_some_and(serde_json::Value::is_string)
++			&& object.get("kind").is_some_and(serde_json::Value::is_string)
++	}
++
++	fn take_items(
++		mut object: serde_json::Map<String, serde_json::Value>,
++	) -> Vec<serde_json::Value> {
++		match object.remove("items") {
++			Some(serde_json::Value::Array(items)) => items,
++			_ => Vec::new(),
++		}
++	}
++
++	fn into_list_item_object(
++		item: serde_json::Value,
++	) -> Result<serde_json::Map<String, serde_json::Value>, Error> {
++		match item {
++			serde_json::Value::Object(object) => Ok(object),
++			other => Err(Error::InvalidListItem {
++				got: Self::go_type_name(&other),
++			}),
++		}
++	}
++
++	fn push_validated_manifest(
++		&mut self,
++		object: serde_json::Map<String, serde_json::Value>,
++		path: &str,
++		check_type_fields: bool,
++	) -> Result<(), Error> {
++		let manifest = serde_json::Value::Object(object);
++		Self::validate_manifest(&manifest, path, check_type_fields)?;
++		self.manifests.push(manifest);
++		Ok(())
++	}
++
++	fn validate_manifest(
++		manifest: &serde_json::Value,
++		path: &str,
++		check_type_fields: bool,
++	) -> Result<(), Error> {
++		let mut problems = Vec::new();
++		if check_type_fields {
++			if !manifest
++				.get("kind")
++				.is_some_and(serde_json::Value::is_string)
++			{
++				problems.push("kind: missing or not of string type");
++			}
++			if !manifest
++				.get("apiVersion")
++				.is_some_and(serde_json::Value::is_string)
++			{
++				problems.push("apiVersion: missing or not of string type");
++			}
++		}
+ 		let metadata = manifest
+ 			.get("metadata")
+ 			.and_then(serde_json::Value::as_object);
+-		let mut problems = Vec::new();
+ 		if metadata.is_none() {
+ 			problems.push("metadata: missing or not an object");
+ 		}
+@@ -985,6 +1070,111 @@ mod tests {
+ 		assert_eq!(manifests.len(), 2);
+ 	}
+ 
++	#[test]
++	fn a_typed_list_is_expanded() {
++		let manifests = collect(json!({
++			"apiVersion": "rbac.authorization.k8s.io/v1",
++			"kind": "RoleBindingList",
++			"items": [
++				{ "apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding", "metadata": { "name": "one" } },
++			],
++		}))
++		.expect("a typed list without wrapper metadata");
++		assert_eq!(manifests.len(), 1);
++		assert_eq!(manifests[0]["kind"], "RoleBinding");
++	}
++
++	#[test]
++	fn items_array_defines_a_list_regardless_of_kind_or_metadata() {
++		let manifests = collect(json!({
++			"apiVersion": "example.com/v1",
++			"kind": "Collection",
++			"metadata": { "name": "named" },
++			"items": [
++				{ "apiVersion": "v1", "kind": "ConfigMap", "metadata": { "name": "child" } },
++			],
++		}))
++		.unwrap();
++		assert_eq!(manifests.len(), 1);
++		assert_eq!(manifests[0]["metadata"]["name"], "child");
++	}
++
++	#[test]
++	fn list_kind_without_items_is_validated_as_a_manifest() {
++		assert!(collect(json!({ "apiVersion": "v1", "kind": "List" })).is_err());
++	}
++
++	#[test]
++	fn an_empty_typed_list_is_expanded() {
++		assert_eq!(
++			collect(json!({
++				"apiVersion": "rbac.authorization.k8s.io/v1",
++				"kind": "RoleBindingList",
++				"items": [],
++			}))
++			.unwrap(),
++			Vec::<Value>::new(),
++		);
++	}
++
++	#[test]
++	fn a_nested_list_inside_items_is_expanded() {
++		let manifests = collect(json!({
++			"apiVersion": "v1",
++			"kind": "List",
++			"items": [
++				{
++					"apiVersion": "v1",
++					"kind": "PodList",
++					"items": [
++						{ "apiVersion": "v1", "kind": "Pod", "metadata": { "name": "p1" } },
++					],
++				},
++			],
++		}))
++		.expect("a nested list is unwrapped");
++		assert_eq!(manifests.len(), 1);
++		assert_eq!(manifests[0]["kind"], "Pod");
++		assert_eq!(manifests[0]["metadata"]["name"], "p1");
++	}
++
++	#[test]
++	fn non_object_list_items_fail_unwrap() {
++		let error = collect(json!({
++			"x": {
++				"apiVersion": "v1",
++				"kind": "RoleBindingList",
++				"items": ["not-an-object"],
++			}
++		}))
++		.unwrap_err();
++		assert_eq!(error, "unwrapped list item is not an object, but 'string'");
++	}
++
++	#[test]
++	fn list_items_are_validated_directly_rather_than_walked_as_containers() {
++		let error = collect(json!({
++			"x": {
++				"apiVersion": "v1",
++				"kind": "RoleBindingList",
++				"items": [
++					{
++						"nested": {
++							"apiVersion": "v1",
++							"kind": "Pod",
++							"metadata": { "name": "p1" },
++						}
++					}
++				],
++			}
++		}))
++		.unwrap_err();
++		assert_eq!(
++			error,
++			"found invalid Kubernetes object (at .x.items[0]): kind: missing or not of string type; apiVersion: missing or not of string type; metadata: missing or not an object; metadata.name: missing or not of string type"
++		);
++	}
++
+ 	fn environment(build: impl FnOnce(&mut EnvironmentSpec)) -> Environment<'static> {
+ 		let mut spec = EnvironmentSpec::default();
+ 		build(&mut spec);
