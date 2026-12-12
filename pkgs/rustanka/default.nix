@@ -2,6 +2,7 @@
   lib,
   rustPlatform,
   fetchFromGitHub,
+  python3,
 }:
 
 rustPlatform.buildRustPackage rec {
@@ -16,6 +17,29 @@ rustPlatform.buildRustPackage rec {
   };
 
   patches = [ ./typed-lists.patch ];
+
+  nativeBuildInputs = [ python3 ];
+
+  # Backport https://github.com/kube-rs/kube/pull/2194 until kube-core ships
+  # null-tolerant aggregated discovery and rustanka updates its dependency.
+  # Patch the writable vendor copy, leaving the fixed-output cargoDeps intact.
+  postPatch = ''
+    kubeCore="$cargoDepsCopy/source-registry-0/kube-core-4.2.0"
+    patch -d "$kubeCore" -p1 < ${./kube-core-null-verbs.patch}
+    python3 - "$kubeCore" <<'PY'
+    import hashlib
+    import json
+    import pathlib
+    import sys
+
+    crate = pathlib.Path(sys.argv[1])
+    checksum_file = crate / ".cargo-checksum.json"
+    checksums = json.loads(checksum_file.read_text())
+    source = "src/discovery/v2.rs"
+    checksums["files"][source] = hashlib.sha256((crate / source).read_bytes()).hexdigest()
+    checksum_file.write_text(json.dumps(checksums))
+    PY
+  '';
 
   # Release archives retain the placeholder Cargo version; build.rs uses this
   # package version when Git metadata is unavailable in the Nix sandbox.
