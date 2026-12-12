@@ -15,7 +15,7 @@
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     nixos-apple-silicon = {
       url = "github:nix-community/nixos-apple-silicon";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
@@ -280,7 +280,7 @@
           // lib.optionalAttrs (system == "aarch64-linux") {
             # Evaluate only the kernel: no machine-specific Apple firmware is needed.
             asahi-kernel =
-              (inputs.nixpkgs-unstable.lib.nixosSystem {
+              (lib.nixosSystem {
                 inherit system;
                 modules = [
                   inputs.nixos-apple-silicon.nixosModules.default
