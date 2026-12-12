@@ -1,7 +1,7 @@
 {
   inputs = {
     systems.url = "github:nix-systems/default";
-    gufo.url = "github:gufo-org/gufo/v0.39.0";
+    gufo.url = "github:gufo-org/gufo/v0.42.0";
     flake-utils = {
       url = "github:numtide/flake-utils";
       inputs.systems.follows = "systems";
