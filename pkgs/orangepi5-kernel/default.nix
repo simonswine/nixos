@@ -8,11 +8,11 @@
   src = fetchFromGitHub {
     owner = "simonswine";
     repo = "linux-rockchip";
-    rev = "4f1a50c45342fe0c2d5fce3166f82441d48d0ad2";
-    hash = "sha256-vjzAg/lMFQJ/8+8bEf98FuDR1uWAtGOTQtXmTM4hQVQ=";
+    rev = "0ea35c7e5a2302ec7267f688653e6ac3bf23d09f";
+    hash = "sha256-bwgDHda3xwvZjMolq/18LwZALB+gymhAFzEhrOXAttU=";
   };
-  version = "6.1.195-rockchip";
-  modDirVersion = "6.1.195-rockchip";
+  version = "6.1.197-rockchip";
+  modDirVersion = "6.1.197-rockchip";
   extraMeta.branch = "6.1";
   features.efiBootStub = true;
   # this is from https://raw.githubusercontent.com/Joshua-Riek/linux-rockchip/ffa29fd4b815ff04b78e9f850ac42c6b7011ad17/debian.rockchip/config/config.common.ubuntu
